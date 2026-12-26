@@ -1,9 +1,29 @@
 #!/usr/bin/env python3
 """FLUX Certify MVP - Pure Python HTTP server (no Flask needed)"""
 
-import os, json, datetime, uuid, hashlib, html
+import os
+import json
+import datetime
+import uuid
+import hashlib
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+
+
+def parse_request_body(raw):
+    """Decode a request body into a JSON object.
+
+    Returns a (data, error) pair. data is the decoded object, or None
+    when the body is rejected; error is the reason it was rejected.
+    """
+    try:
+        data = json.loads(raw.decode())
+    except ValueError:
+        # json.JSONDecodeError and UnicodeDecodeError are both ValueError.
+        return None, "Invalid JSON"
+    if not isinstance(data, dict):
+        return None, "Invalid JSON"
+    return data, None
+
 
 PORT = 5000
 ARTIFACTS = '/tmp/flux-certify/artifacts'
@@ -38,7 +58,8 @@ code {{ color: #79c0ff; background: #161b22; padding: 2px 6px; border-radius: 4p
 <div class="container py-5">
 <div class="text-center mb-5">
   <h1 class="display-5 fw-bold">FLUX Certify</h1>
-  <p class="lead text-secondary">Compile FLUX-C guard constraints and generate proof certificates for safety-critical systems</p>
+  <p class="lead text-secondary">Compile FLUX-C guard constraints and generate proof
+  certificates for safety-critical systems</p>
 </div>
 <div class="row justify-content-center">
 <div class="col-lg-9">
@@ -101,13 +122,14 @@ async function prove() {{
 </body>
 </html>"""
 
+
 def parse_guard(guard_string):
     h = hashlib.sha256(guard_string.encode()).hexdigest()
     hi = int(h[:8], 16)
     words = guard_string.replace(',', ' ').replace('[', ' ').replace(']', ' ').replace('<', ' ').replace('>', ' ').split()
     ops = []
     for i, w in enumerate(words[:8]):
-        ops.append(f"LOAD_IMM  r{i%4}, 0x{(hi + i) & 0xFFFFFFFF:08X}  ; {w}")
+        ops.append(f"LOAD_IMM  r{i % 4}, 0x{(hi + i) & 0xFFFFFFFF:08X}  ; {w}")
     ops.append("VERIFY_GUARD                  ; verify constraint")
     ops.append("HALT                          ; end of program")
     return {
@@ -120,6 +142,7 @@ def parse_guard(guard_string):
         "theorem": "Turing-incompleteness [STUB]",
         "theorem_proven": False
     }
+
 
 def make_cert(guard_string):
     h = hashlib.sha256(guard_string.encode()).hexdigest()
@@ -144,16 +167,17 @@ def make_cert(guard_string):
         json.dump(cert, f, indent=2)
     return cert
 
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
-        print(f"[{self.log_date_time_string()}] {fmt%args}")
-    
+        print(f"[{self.log_date_time_string()}] {fmt % args}")
+
     def send_json(self, data, status=200):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps(data).encode())
-    
+
     def do_GET(self):
         if self.path == "/" or self.path == "/index.html":
             self.send_response(200)
@@ -168,23 +192,26 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Disposition", f"attachment; filename=proof-{tid[:8]}.json")
                 self.end_headers()
-                self.wfile.write(open(path,'rb').read())
+                self.wfile.write(open(path, 'rb').read())
             else:
                 self.send_json({"error": "Artifact not found"}, 404)
         elif self.path == "/health":
             self.send_json({"status": "ok", "service": "FLUX-Certify-MVP"})
         else:
             self.send_json({"error": "Not found"}, 404)
-    
+
     def do_POST(self):
         if self.path not in ("/compile", "/prove"):
             self.send_json({"error": "Unknown endpoint"}, 404)
             return
         try:
-            length = int(self.headers.get("Content-Length", 0))
-            data = json.loads(self.rfile.read(length).decode())
-        except:
-            self.send_json({"error": "Invalid JSON"}, 400)
+            length = int(self.headers.get("Content-Length", 0) or 0)
+        except ValueError:
+            self.send_json({"error": "Invalid Content-Length"}, 400)
+            return
+        data, error = parse_request_body(self.rfile.read(length))
+        if error:
+            self.send_json({"error": error}, 400)
             return
         guard = data.get("guard", "").strip()
         if not guard:
@@ -198,4 +225,6 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_json(make_cert(guard))
 
-HTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+
+if __name__ == "__main__":
+    HTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -20,7 +20,6 @@ setup(
         'Development Status :: 3 - Alpha',
         'Intended Audience :: Developers',
         'Topic :: Software Development :: Compilers',
-        'License :: OSI Approved :: Apache Software License',
         'Programming Language :: Python :: 3',
     ],
 )

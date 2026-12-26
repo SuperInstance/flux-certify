@@ -4,10 +4,12 @@ import json
 
 from .cert import compile_guard, prove_guard, certify, verify_cert, generate_keypair, GUARD_EXAMPLES
 
+
 @click.group()
 def main():
     """FLUX Certify - Compile guard constraints to FLUX-C bytecode with proof certificates."""
     pass
+
 
 @main.command()
 @click.argument('guard')
@@ -21,12 +23,14 @@ def compile(guard):
     click.echo('FLUX-C Assembly:')
     click.echo(result['asm'])
 
+
 @main.command()
 @click.argument('guard')
 def prove(guard):
     """Generate a proof certificate for a guard constraint."""
     result = prove_guard(guard)
     click.echo(json.dumps(result, indent=2))
+
 
 @main.command()
 @click.argument('guard')
@@ -42,6 +46,7 @@ def certify_cmd(guard, signer):
         click.echo()
         click.echo(click.style('Certificate invalid: INVALID', fg='red'))
 
+
 @main.command()
 @click.argument('cert_file')
 def verify(cert_file):
@@ -56,12 +61,14 @@ def verify(cert_file):
     else:
         click.echo(click.style('Certificate INVALID', fg='red'))
 
+
 @main.command()
 def examples():
     """Show example guard constraints."""
     click.echo('Example FLUX-C Guard Constraints:')
     for i, g in enumerate(GUARD_EXAMPLES, 1):
         click.echo(f'  {i}. {g}')
+
 
 @main.command()
 def keygen():
@@ -70,6 +77,7 @@ def keygen():
     click.echo('Public key: ' + keys['public'])
     click.echo('Secret seed: ' + keys['secret'])
     click.echo(click.style('WARNING: Keep the secret seed safe!', fg='yellow'))
+
 
 @main.command()
 @click.argument('guard')
@@ -81,6 +89,7 @@ def status(guard):
     click.echo(f'Status: {result["theorem_status"]}')
     click.echo(f'Description: {result["theorem_description"]}')
     click.echo(f'Hash: {result["guard_hash"]}')
+
 
 if __name__ == '__main__':
     main()
