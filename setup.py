@@ -10,8 +10,7 @@ setup(
     author='SuperInstance',
     author_email='cocapn@example.com',
     url='https://github.com/SuperInstance/flux-certify',
-    package_dir={'': 'src'},
-    packages=find_packages('src'),
+    packages=find_packages(),
     python_requires='>=3.8',
     install_requires=['click>=8.0'],
     entry_points={
@@ -21,7 +20,6 @@ setup(
         'Development Status :: 3 - Alpha',
         'Intended Audience :: Developers',
         'Topic :: Software Development :: Compilers',
-        'License :: OSI Approved :: Apache Software License',
         'Programming Language :: Python :: 3',
     ],
 )

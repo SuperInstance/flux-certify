@@ -1,0 +1,2 @@
+[console_scripts]
+flux-certify = flux_certify.cli:main

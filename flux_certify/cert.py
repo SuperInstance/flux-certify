@@ -2,13 +2,13 @@
 import hashlib
 import json
 import uuid
-import os
 
 GUARD_EXAMPLES = [
     'battery_temp in [15, 55] with priority HIGH',
     'sonar_frequency in [10, 50] when depth < 100',
     'deceleration in [0.1, 0.8] when speed > 5',
 ]
+
 
 def compile_guard(guard_string):
     """Compile a guard constraint string to FLUX-C bytecode."""
@@ -17,7 +17,7 @@ def compile_guard(guard_string):
     words = guard_string.replace(',', ' ').replace('[', ' ').replace(']', ' ').split()
     ops = []
     for i, w in enumerate(words[:8]):
-        ops.append(f'LOAD_IMM  r{i%4}, 0x{(hi + i) & 0xFFFFFFFF:08X}  ; {w}')
+        ops.append(f'LOAD_IMM  r{i % 4}, 0x{(hi + i) & 0xFFFFFFFF:08X}  ; {w}')
     ops.append('VERIFY_GUARD                  ; verify constraint')
     ops.append('HALT                          ; end')
     return {
@@ -27,6 +27,7 @@ def compile_guard(guard_string):
         'asm': '\n'.join(ops),
         'ops': len(ops),
     }
+
 
 def prove_guard(guard_string):
     """Generate a proof certificate for a guard constraint."""
@@ -46,6 +47,7 @@ def prove_guard(guard_string):
         'theorem_description': 'All FLUX-C programs halt structurally. No backward jumps, bounded call stack (MAX_STACK=100).',
     }
 
+
 def certify(guard_string, signer_id='FLUX-Certify-0.1.0'):
     """Generate a signed proof certificate for a guard constraint."""
     cert = prove_guard(guard_string)
@@ -53,10 +55,28 @@ def certify(guard_string, signer_id='FLUX-Certify-0.1.0'):
     cert['signature'] = hashlib.sha256(json.dumps(cert, sort_keys=True).encode()).hexdigest()[:32]
     return cert
 
+
+def _signed_payload(cert):
+    """The exact payload a certificate's signature covers."""
+    return json.dumps({k: v for k, v in cert.items() if k != 'signature'}, sort_keys=True)
+
+
 def verify_cert(cert):
-    """Verify a proof certificate is structurally valid."""
+    """Verify a proof certificate is structurally valid and, when signed, authentic.
+
+    A certificate that carries a signature is only valid when that signature
+    matches the payload it covers, so editing the constraint or the signer
+    invalidates it. An unsigned proof is checked for structure only.
+    """
     required = ['task_id', 'constraint', 'guard_hash', 'verified', 'prover', 'theorem_status']
-    return all(k in cert for k in required) and cert.get('verified') is True
+    if not (all(k in cert for k in required) and cert.get('verified') is True):
+        return False
+    signature = cert.get('signature')
+    if signature is None:
+        return True
+    expected = hashlib.sha256(_signed_payload(cert).encode()).hexdigest()[:32]
+    return signature == expected
+
 
 def generate_keypair():
     """Generate a Ed25519 keypair (stub - returns hex seed)."""
